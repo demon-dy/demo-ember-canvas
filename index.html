@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ember — A Living Canvas</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0e0c09;
+      --amber:   #c8892a;
+      --gold:    #e8b84b;
+      --rust:    #a0512a;
+      --cream:   #f2e8d5;
+      --muted:   #8a7a65;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      overflow: hidden;
+      font-family: Georgia, 'Times New Roman', serif;
+      color: var(--cream);
+      cursor: none;
+    }
+
+    canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #cursor {
+      position: fixed;
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--gold);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: width 200ms ease, height 200ms ease;
+      mix-blend-mode: screen;
+      z-index: 100;
+    }
+    #cursor-ring {
+      position: fixed;
+      width: 36px; height: 36px;
+      border: 1.5px solid rgba(200,137,42,0.6);
+      border-radius: 50%;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: left 220ms cubic-bezier(0.23,1,0.32,1),
+                  top 220ms cubic-bezier(0.23,1,0.32,1),
+                  width 300ms ease, height 300ms ease;
+      z-index: 99;
+    }
+
+    main {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      padding: 2rem;
+      text-align: center;
+    }
+
+    .ornament {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 2.8rem;
+      opacity: 0;
+      animation: fadeUp 1s 0.3s ease forwards;
+    }
+    .ornament-line {
+      height: 1px;
+      width: 72px;
+      background: linear-gradient(90deg, transparent, var(--amber), transparent);
+    }
+    .ornament-gem {
+      width: 8px; height: 8px;
+      background: var(--amber);
+      transform: rotate(45deg);
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 7.5vw, 6rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+      color: var(--cream);
+      opacity: 0;
+      animation: fadeUp 1s 0.5s ease forwards;
+    }
+    h1 em {
+      font-style: italic;
+      color: var(--gold);
+    }
+
+    .sub {
+      margin-top: 1.4rem;
+      font-size: clamp(0.72rem, 1.8vw, 0.88rem);
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+      opacity: 0;
+      animation: fadeUp 1s 0.75s ease forwards;
+    }
+
+    blockquote {
+      margin-top: 3rem;
+      max-width: 480px;
+      font-size: clamp(0.88rem, 1.7vw, 1rem);
+      line-height: 2;
+      color: var(--muted);
+      opacity: 0;
+      animation: fadeUp 1s 1s ease forwards;
+      position: relative;
+      padding: 0 1.5rem;
+    }
+    blockquote::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0.3em;
+      width: 2px; height: calc(100% - 0.6em);
+      background: linear-gradient(180deg, var(--amber), transparent);
+    }
+
+    .stats {
+      margin-top: 3.5rem;
+      display: flex;
+      gap: 3.5rem;
+      opacity: 0;
+      animation: fadeUp 1s 1.25s ease forwards;
+    }
+    .stat { text-align: center; }
+    .stat .num {
+      display: block;
+      font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+      color: var(--amber);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+    .stat .lbl {
+      display: block;
+      margin-top: 0.25rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+    }
+
+    footer {
+      position: fixed;
+      bottom: 1.8rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.68rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      font-family: -apple-system, 'Helvetica Neue', sans-serif;
+      white-space: nowrap;
+      opacity: 0;
+      animation: fadeUp 1s 1.5s ease forwards;
+      z-index: 10;
+    }
+    footer .dot { color: var(--amber); margin: 0 0.5em; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .stats { gap: 2rem; }
+      blockquote { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<canvas id="c"></canvas>
+
+<main>
+  <div class="ornament">
+    <div class="ornament-line"></div>
+    <div class="ornament-gem"></div>
+    <div class="ornament-line"></div>
+  </div>
+
+  <h1>Every <em>ember</em><br>was once a star.</h1>
+
+  <p class="sub">ThunderBox &nbsp;·&nbsp; 演示站点</p>
+
+  <blockquote>
+    万物皆有裂缝，那是光照进来的地方。<br>
+    在宇宙的尺度里，此刻你的存在是一个奇迹。
+  </blockquote>
+
+  <div class="stats">
+    <div class="stat">
+      <span class="num" id="s-p">—</span>
+      <span class="lbl">星尘粒子</span>
+    </div>
+    <div class="stat">
+      <span class="num" id="s-c">—</span>
+      <span class="lbl">实时连接</span>
+    </div>
+    <div class="stat">
+      <span class="num" id="s-t">00:00</span>
+      <span class="lbl">在线时长</span>
+    </div>
+  </div>
+</main>
+
+<footer>
+  移动鼠标<span class="dot">·</span>探索星尘<span class="dot">·</span>Powered by ThunderBox
+</footer>
+
+<script>
+/* ── Cursor ── */
+const dot  = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx = -300, my = -300, rx = -300, ry = -300;
+
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+document.addEventListener('mousedown', () => {
+  dot.style.width = dot.style.height = '18px';
+  ring.style.width = ring.style.height = '58px';
+});
+document.addEventListener('mouseup', () => {
+  dot.style.width = dot.style.height = '';
+  ring.style.width = ring.style.height = '';
+});
+
+function trackCursor() {
+  dot.style.left  = mx + 'px';
+  dot.style.top   = my + 'px';
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px';
+  ring.style.top  = ry + 'px';
+  requestAnimationFrame(trackCursor);
+}
+trackCursor();
+
+/* ── Canvas ── */
+const canvas = document.getElementById('c');
+const ctx    = canvas.getContext('2d');
+let W, H;
+
+function resize() { W = canvas.width = innerWidth; H = canvas.height = innerHeight; }
+resize();
+addEventListener('resize', resize);
+
+/* colour palette (warm: amber, gold, rust, cream) */
+const PAL = [
+  [200, 137,  42],
+  [232, 184,  75],
+  [160,  81,  42],
+  [216, 168,  80],
+  [242, 232, 213],
+];
+function pickColor() {
+  const w = [38, 26, 18, 14, 4];
+  let r = Math.random() * 100, c = 0;
+  for (let i = 0; i < w.length; i++) { c += w[i]; if (r <= c) return PAL[i]; }
+  return PAL[0];
+}
+
+/* Particle */
+class P {
+  constructor() {
+    this.x  = Math.random() * (typeof W !== 'undefined' ? W : 1920);
+    this.y  = Math.random() * (typeof H !== 'undefined' ? H : 1080);
+    this.vx = (Math.random() - 0.5) * 0.35;
+    this.vy = (Math.random() - 0.5) * 0.35;
+    this.r  = Math.random() * 1.7 + 0.35;
+    this.rgb = pickColor();
+    this.base = Math.random() * 0.65 + 0.18;
+    this.phase = Math.random() * Math.PI * 2;
+    this.freq = Math.random() * 0.009 + 0.002;
+  }
+  update(t) {
+    /* twinkle */
+    this.a = this.base * (0.55 + 0.45 * Math.sin(t * this.freq * 60 + this.phase));
+
+    /* mouse spring */
+    const dx = mx - this.x, dy = my - this.y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < 25000) {
+      const f = (1 - d2 / 25000) * 0.1;
+      const d = Math.sqrt(d2) || 1;
+      this.vx += (dx / d) * f;
+      this.vy += (dy / d) * f;
+    }
+
+    this.vx *= 0.982;
+    this.vy *= 0.982;
+    this.x  += this.vx;
+    this.y  += this.vy;
+
+    if (this.x < -20) this.x = W + 20;
+    if (this.x > W+20) this.x = -20;
+    if (this.y < -20) this.y = H + 20;
+    if (this.y > H+20) this.y = -20;
+  }
+  draw() {
+    const [r, g, b] = this.rgb;
+    /* glow halo */
+    const gr = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.r * 5);
+    gr.addColorStop(0, `rgba(${r},${g},${b},${this.a * 0.85})`);
+    gr.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r * 5, 0, Math.PI * 2);
+    ctx.fillStyle = gr;
+    ctx.fill();
+    /* core */
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${r},${g},${b},${this.a})`;
+    ctx.fill();
+  }
+}
+
+/* nebula blobs */
+function nebula(t) {
+  const blobs = [
+    { cx: 0.28, cy: 0.38, fr: 0.0003, fy: 0.0004, dr: 0.52, col: [160,60,20], a: 0.048 },
+    { cx: 0.72, cy: 0.62, fr: 0.0005, fy: 0.0003, dr: 0.48, col: [100,70,10], a: 0.055 },
+    { cx: 0.5,  cy: 0.2,  fr: 0.0002, fy: 0.0006, dr: 0.38, col: [180,100,20], a: 0.032 },
+  ];
+  const S = Math.min(W, H);
+  for (const b of blobs) {
+    const x = W * b.cx + Math.sin(t * b.fr) * W * 0.07;
+    const y = H * b.cy + Math.cos(t * b.fy) * H * 0.06;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, S * b.dr);
+    g.addColorStop(0, `rgba(${b.col[0]},${b.col[1]},${b.col[2]},${b.a})`);
+    g.addColorStop(1, `rgba(0,0,0,0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+/* connections */
+const DIST  = 115;
+const DIST2 = DIST * DIST;
+let connCount = 0;
+
+function connections(ps) {
+  connCount = 0;
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = i + 1; j < ps.length; j++) {
+      const dx = ps[i].x - ps[j].x, dy = ps[i].y - ps[j].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < DIST2) {
+        connCount++;
+        const t = 1 - d2 / DIST2;
+        const [r, g, b] = ps[i].rgb;
+        ctx.beginPath();
+        ctx.moveTo(ps[i].x, ps[i].y);
+        ctx.lineTo(ps[j].x, ps[j].y);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${t * 0.2})`;
+        ctx.lineWidth = t * 0.75;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+/* init */
+const N  = Math.min(Math.round(innerWidth * innerHeight / 6800), 240);
+const ps = Array.from({ length: N }, () => new P());
+
+/* stats elements */
+const sP = document.getElementById('s-p');
+const sC = document.getElementById('s-c');
+const sT = document.getElementById('s-t');
+const t0 = Date.now();
+let lastStat = 0;
+
+function updateStats() {
+  sP.textContent = ps.length.toLocaleString();
+  sC.textContent = connCount.toLocaleString();
+  const s  = Math.floor((Date.now() - t0) / 1000);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  sT.textContent = `${mm}:${ss}`;
+}
+
+/* loop */
+function loop(t) {
+  requestAnimationFrame(loop);
+
+  /* motion blur trail */
+  ctx.fillStyle = 'rgba(14,12,9,0.20)';
+  ctx.fillRect(0, 0, W, H);
+
+  nebula(t);
+  connections(ps);
+  for (const p of ps) { p.update(t); p.draw(); }
+
+  if (t - lastStat > 180) { updateStats(); lastStat = t; }
+}
+requestAnimationFrame(loop);
+
+/* touch */
+addEventListener('touchmove', e => {
+  e.preventDefault();
+  mx = e.touches[0].clientX;
+  my = e.touches[0].clientY;
+}, { passive: false });
+</script>
+</body>
+</html>
